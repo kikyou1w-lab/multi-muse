@@ -822,7 +822,6 @@ pub struct XiaodouSmsSendResponse {
   pub message: String,
 }
 
-#[cfg(any(desktop, target_os = "android"))]
 #[derive(Default)]
 struct PendingCueLoginState {
   nonces: HashMap<
