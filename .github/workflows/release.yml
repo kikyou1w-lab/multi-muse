@@ -331,7 +331,7 @@ jobs:
       inputs.platforms == 'all' ||
       inputs.platforms == 'ios'
     runs-on: ${{ inputs.ios_use_intel && 'macos-15-intel' || 'macos-15' }}
-    timeout-minutes: 60
+    timeout-minutes: 240
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       IPHONEOS_DEPLOYMENT_TARGET: "16.0"
@@ -353,9 +353,19 @@ jobs:
           save-if: ${{ github.ref_type == 'branch' }}
       - name: Ensure iOS CLI dependencies
         run: |
-          for pkg in xcodegen libimobiledevice cocoapods; do
-            brew list "$pkg" >/dev/null 2>&1 || brew install "$pkg"
-          done
+          set -euo pipefail
+          # No Homebrew: Intel runners compile bottles from source.
+          # build-ios-ipa.sh only needs xcodegen; cocoapods and
+          # libimobiledevice are for device deployment, not IPA packaging.
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen --version
+            exit 0
+          fi
+          mkdir -p "${RUNNER_TEMP}/xcodegen"
+          curl -fsSL -o "${RUNNER_TEMP}/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q -o "${RUNNER_TEMP}/xcodegen.zip" -d "${RUNNER_TEMP}/xcodegen"
+          echo "${RUNNER_TEMP}/xcodegen/xcodegen/bin" >> "${GITHUB_PATH}"
+          "${RUNNER_TEMP}/xcodegen/xcodegen/bin/xcodegen" --version
       - run: npm ci
       - name: Build unsigned iOS IPA
         run: bash scripts/build-ios-ipa.sh
